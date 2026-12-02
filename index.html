@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Spark</title>
+  <meta property="og:title" content="Spark AI">
+  <script>const params = new URLSearchParams(window.location.search);</script>
+  <script src="src/voice.js"></script>
+  <script>
+    params.get('model') && document.write(`<script>document.addEventListener('DOMContentLoaded', () => { document.querySelector('#mode').value = '${params.get('model')}'; });<\/script>`);
+  </script>
+  <link rel="icon" type="image/gif" href="public/favicon.gif">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <header>
+    <h1 class="neon-rainbow">Spark AI</h1>
+
+    <div class="controls">
+      <select id="mode" aria-label="Select model">
+        <!-- <option value="SmolLM2-135M">Space 1.0</option> -->
+        <!-- <option value="smol-135">Prism 1.0</option> -->
+        <option value="Helium 1.0" selected>Helium 1.0</option>
+        <option value="Nova 1.0">Nova 1.0</option>
+        <option value="Nova 1.1">Nova 1.1</option>
+        <option value="Nova 2.0">Nova 2.0</option>
+      </select>
+
+      <button id="clear" type="button" class="secondary">Clear</button>
+    </div>
+  </header>
+
+  <div id="status-bar">
+    <span id="status" role="status" aria-live="polite">
+      Ready. A model downloads when you send your first message.
+    </span>
+
+    <div id="progress-wrap" aria-label="Model download progress">
+      <div id="progress-bar"></div>
+    </div>
+  </div>
+
+  <div id="chat" aria-live="polite" aria-label="Conversation">
+    <div class="msg system-note">
+      Helium 1.0 is selected for a balance of speed and response quality.
+      The model downloads the first time you use it.
+    </div>
+  </div>
+
+  <form id="form">
+    <textarea
+      id="input"
+      placeholder="Message Spark…"
+      aria-label="Message Spark"
+      autocomplete="off"
+      rows="1"
+      required
+    ></textarea>
+    <button id="mic-btn" type="button" aria-label="Use microphone">🎤</button>
+    <button id="send" type="submit">Send</button>
+    <button id="stop" type="button" disabled>Stop</button>
+  </form>
+
+  <script type="module">
+    import {
+      pipeline,
+      TextStreamer,
+      InterruptableStoppingCriteria
+    } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+
+    const chat = document.querySelector("#chat");
+    const form = document.querySelector("#form");
+    const input = document.querySelector("#input");
+    const send = document.querySelector("#send");
+    const mode = document.querySelector("#mode");
+    const clearBtn = document.querySelector("#clear");
+    const status = document.querySelector("#status");
+    const progressWrap = document.querySelector("#progress-wrap");
+    const progressBar = document.querySelector("#progress-bar");
+    const stopBtn = document.querySelector("#stop");
+
+    const systemMessage = {
+      role: "system",
+      content:
+        "You are Spark, a helpful assistant. Reply directly to what the user says. " +
+        "For a greeting, greet them briefly and ask how you can help. " +
+        "Do not invent a name, identity, personal story, or unrelated question. " +
+        "If you do not know an answer, say so briefly."
+    };
+
+    // Conversation exists only in memory and is lost when the page is reloaded.
+    let messages = [systemMessage];
+    let generator = null;
+    let loadedMode = null;
+    let interruptCriteria = null;
+
+    const modelConfigs = {
+      "SmolLM2-135M": {
+        label: "Space 1.0",
+        id: "HuggingFaceTB/SmolLM2-135M-Instruct",
+        dtype: "q4",
+        maxNewTokens: 96
+      },
+      "smol-135": {
+        label: "Prism 1.0",
+        id: "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA",
+        dtype: "q4",
+        maxNewTokens: 96
+      },
+      "Helium 1.0": {
+        label: "Helium 1.0",
+        id: "HuggingFaceTB/SmolLM2-360M-Instruct",
+        dtype: "q4",
+        maxNewTokens: 512
+      },
+      "Nova 1.0": {
+        label: "Nova 1.0",
+        id: "onnx-community/Qwen2.5-0.5B-Instruct",
+        dtype: "q4",
+        maxNewTokens: 160
+      },
+      "Nova 1.1": {
+        label: "Nova 1.1",
+        id: "onnx-community/Llama-3.2-1B-Instruct-ONNX",
+        dtype: "q4",
+        maxNewTokens: 96,
+        requiresWebGPU: true
+      },
+      "Nova 2.0": {
+        label: "Nova 2.0",
+        id: "onnx-community/EXAONE-3.5-2.4B-Instruct",
+        dtype: "q4f16",
+        maxNewTokens: 96,
+        requiresWebGPU: true
+      }
+    };
+
+    function addMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    function setControlsDisabled(disabled) {
+      input.disabled = disabled;
+      send.disabled = disabled;
+      mode.disabled = disabled;
+      clearBtn.disabled = disabled;
+    }
+
+    function handleProgress(info) {
+      if (info.status === "progress" && info.progress != null) {
+        const percent = Math.max(0, Math.min(100, Math.round(info.progress)));
+        progressWrap.style.display = "block";
+        progressBar.style.width = `${percent}%`;
+        status.textContent =
+          `Downloading ${info.file ?? "model"} (${percent}%)…`;
+      } else if (info.status === "done") {
+        progressWrap.style.display = "none";
+        progressBar.style.width = "0%";
+      }
+    }
+
+    async function loadModel(selectedMode) {
+      if (generator && loadedMode === selectedMode) return;
+
+      generator = null;
+      loadedMode = null;
+
+      const config = modelConfigs[selectedMode];
+      if (!config) {
+        throw new Error("Unknown model selection.");
+      }
+
+      if (config.requiresWebGPU && !navigator.gpu) {
+        throw new Error(
+          `${config.label} requires WebGPU. Choose Nova 1.0 instead.`
+        );
+      }
+
+      status.textContent = `Loading ${config.label} — this may take a moment…`;
+
+      const options = {
+        dtype: config.dtype,
+        progress_callback: handleProgress
+      };
+
+      if (config.requiresWebGPU) {
+        options.device = "webgpu";
+      } else if (navigator.gpu) {
+        options.device = "webgpu";
+      }
+
+      generator = await pipeline("text-generation", config.id, options);
+
+      progressWrap.style.display = "none";
+      progressBar.style.width = "0%";
+      loadedMode = selectedMode;
+      status.textContent = `Ready (${config.label})`;
+    }
+
+    input.addEventListener("keydown", (event) => {
+      if (
+        event.key === "Enter" &&
+        !event.shiftKey &&
+        !event.isComposing
+      ) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    input.addEventListener("input", () => {
+      input.style.height = "auto";
+      input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    });
+
+    stopBtn.addEventListener("click", () => {
+      interruptCriteria?.interrupt();
+    });
+
+    clearBtn.addEventListener("click", () => {
+      messages = [systemMessage];
+      chat.replaceChildren();
+
+      const note = document.createElement("div");
+      note.className = "msg system-note";
+      note.textContent = "Conversation cleared.";
+      chat.appendChild(note);
+
+      input.focus();
+    });
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = "";
+      input.style.height = "auto";
+      setControlsDisabled(true);
+
+      messages.push({ role: "user", content: text });
+      addMessage("user", text);
+
+      const replyDiv = addMessage("bot", "Thinking…");
+      let streamedText = "";
+
+      try {
+        const selectedMode = mode.value;
+        const config = modelConfigs[selectedMode];
+
+        await loadModel(selectedMode);
+        status.textContent = "Generating…";
+
+        const streamer = new TextStreamer(generator.tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (token) => {
+            stopBtn.disabled = false;
+            streamedText += token;
+            replyDiv.textContent = streamedText;
+            chat.scrollTop = chat.scrollHeight;
+          }
+        });
+
+        interruptCriteria = new InterruptableStoppingCriteria();
+
+        const result = await generator(messages, {
+          max_new_tokens: config.maxNewTokens,
+          do_sample: true,
+          temperature: 0.3,
+          top_p: 0.85,
+          repetition_penalty: 1.1,
+          streamer,
+          stopping_criteria: [interruptCriteria]
+        });
+
+        const generated = result?.[0]?.generated_text;
+        const finalAnswer = Array.isArray(generated)
+          ? generated.at(-1)?.content
+          : typeof generated === "string"
+            ? generated
+            : "";
+
+        const answer =
+          (finalAnswer || streamedText).trim() ||
+          "I couldn't generate a reply.";
+
+        replyDiv.textContent = answer;
+        messages.push({ role: "assistant", content: answer });
+
+        // Keep the system prompt and the two latest exchanges.
+        if (messages.length > 5) {
+          messages.splice(1, messages.length - 5);
+        }
+
+        status.textContent = `Ready (${config.label})`;
+      } catch (error) {
+        console.error(error);
+
+        replyDiv.className = "msg error";
+        replyDiv.textContent =
+          error instanceof Error
+            ? error.message
+            : "An unexpected error occurred.";
+
+        status.textContent = "Error loading or running the model.";
+
+        if (messages.at(-1)?.role === "user") {
+          messages.pop();
+        }
+
+        generator = null;
+        loadedMode = null;
+      } finally {
+        stopBtn.disabled = true;
+        interruptCriteria = null;
+
+        progressWrap.style.display = "none";
+        progressBar.style.width = "0%";
+        setControlsDisabled(false);
+        input.focus();
+      }
+    });
+  </script>
+
+  <script src="src/speak.js"></script>
+  <div
+    class="muse-widget"
+    onclick="speakText('Greetings, human. I am Spark, your Artificial Intelligence.', { rate: 0.92, pitch: 0.65, volume: 1 });"
+  >
+    <img src="public/favicon.gif" alt="Spark AI robot">
+  </div>
+</body>
+</html>

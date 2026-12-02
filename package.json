@@ -1,0 +1,20 @@
+{
+    "name": "spark-ai",
+    "version": "1.0.0",
+    "description": "This is a helpful AI tool that can assist with various tasks and provide information on a wide range of topics.",
+    "private": true,
+    "type": "module",
+    "scripts": {
+      "dev": "vite",
+      "build": "vite build",
+      "preview": "vite preview"
+    },
+    "keywords": [
+      "ai",
+      "assistant"
+    ],
+    "author": "Grayson Ogus",
+    "dependencies": {},
+    "devDependencies": {}
+  }
+  

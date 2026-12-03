@@ -1,93 +1,120 @@
-# Spark AI
+# ⚡ Spark AI
 
-Spark AI is a browser-based conversational assistant that runs open text-generation models locally with Hugging Face Transformers.js and WebGPU/WASM support.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-It includes an animated interface, model selection, streaming responses, conversation controls, microphone input, and browser text-to-speech.
+**Spark AI** is a browser-based conversational assistant that runs open instruction-tuned language models locally using [Transformers.js](https://huggingface.co/docs/transformers.js), WebGPU, or WebAssembly fallbacks.
+
+The project is built with plain HTML, CSS, JavaScript, and Vite—no backend or API key is required.
 
 ## Features
 
-- Multiple selectable instruction-tuned models
-- Streaming text generation
-- First-use model download with progress feedback
-- WebGPU acceleration when available, with fallback browser execution
-- Voice input using the Web Speech API
-- Text-to-speech for Spark's greeting
-- Clear conversation and stop-generation controls
-- Responsive desktop and mobile interface
+- 💬 Streaming chat responses
+- 🤖 Multiple selectable language models
+- ⚡ WebGPU acceleration when supported
+- 🔄 Automatic fallback to browser-compatible execution
+- 🎙️ Microphone input through the Web Speech API
+- 🔊 Text-to-speech greeting and spoken UI support
+- 📥 First-use model download progress
+- 🛑 Stop and clear conversation controls
+- 📱 Responsive animated interface
+- 🔒 In-browser conversations with no server-side database
 
 ## Available models
 
-| Name | Model | Recommended device |
+| Name | Hugging Face model | Recommended device |
 | --- | --- | --- |
-| Helium 1.0 | `HuggingFaceTB/SmolLM2-360M-Instruct` | WebGPU or fallback |
-| Nova 1.0 | `onnx-community/Qwen2.5-0.5B-Instruct` | WebGPU or fallback |
-| Nova 1.1 | `onnx-community/Llama-3.2-1B-Instruct-ONNX` | WebGPU required |
-| Nova 2.0 | `onnx-community/EXAONE-3.5-2.4B-Instruct` | WebGPU required |
+| Helium 1.0 | [`HuggingFaceTB/SmolLM2-360M-Instruct`](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) | WebGPU or fallback |
+| Nova 1.0 | [`onnx-community/Qwen2.5-0.5B-Instruct`](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct) | WebGPU or fallback |
+| Nova 1.1 | [`onnx-community/Llama-3.2-1B-Instruct-ONNX`](https://huggingface.co/onnx-community/Llama-3.2-1B-Instruct-ONNX) | WebGPU required |
+| Nova 2.0 | [`onnx-community/EXAONE-3.5-2.4B-Instruct`](https://huggingface.co/onnx-community/EXAONE-3.5-2.4B-Instruct) | WebGPU required |
 
-Models are downloaded from Hugging Face on first use and remain in the browser cache. Model availability and download size vary by model and browser.
+Models are downloaded on first use and cached by the browser. Download sizes and availability depend on the model and browser.
 
-## Running locally
-
-Spark uses Vite for local development and production builds.
+## Getting started
 
 ### Prerequisites
 
-- A current version of Node.js
+- [Node.js](https://nodejs.org/) 18 or newer
 - A modern browser
+- Internet access for downloading models on first use
 
-### Start the development server
+### Installation
 
 ```bash
+git clone https://github.com/G-man124/Spark-Ai.git
+cd Spark-Ai
 npm install
+```
+
+### Development
+
+```bash
 npm run dev
 ```
 
-Open the local address printed by Vite, usually `http://localhost:5173`.
+Vite prints a local URL, usually `http://localhost:5173`.
 
-### Create a production build
+### Production build
 
 ```bash
 npm run build
 npm run preview
 ```
 
-The production build is generated in the `dist/` directory.
+The optimized production files are generated in `dist/`.
 
 ## Browser requirements
 
 - JavaScript must be enabled.
-- Model loading requires an internet connection on first use.
-- Nova 1.1 and Nova 2.0 require a browser with WebGPU support.
-- Other models can use WebGPU when it is available and fall back to browser-supported execution otherwise.
-- Microphone input requires browser support and permission for microphone access.
-- Text-to-speech availability depends on the browser and installed voices.
+- WebGPU is recommended for the best performance.
+- Nova 1.1 and Nova 2.0 require WebGPU support.
+- Helium 1.0 and Nova 1.0 can use WebGPU or the browser fallback.
+- Microphone input requires a compatible browser and microphone permission.
+- Voice synthesis depends on browser support and installed system voices.
+- A Chromium-based browser with WebGPU enabled is recommended for larger models.
 
-A Chromium-based browser with WebGPU enabled is recommended for larger models.
+> Model downloads and generation run through the browser. Spark does not require API credentials or a server-side inference service.
 
 ## Project structure
 
 ```text
 .
-├── index.html          # Application markup and chat logic
+├── index.html          # Application markup and conversation logic
 ├── public/
 │   └── favicon.gif     # Spark mascot and favicon
 ├── src/
-│   ├── speak.js        # Speech recognition handling
-│   ├── styles.css      # Application styles
-│   └── voice.js        # Speech synthesis helper
+│   ├── speak.js        # Web Speech API microphone input
+│   ├── styles.css      # Interface styles and responsive layout
+│   └── voice.js        # Browser text-to-speech helper
 ├── package.json        # Vite scripts and project metadata
+├── LICENSE             # MIT License
 └── README.md
 ```
 
 ## How it works
 
-Spark sends the current conversation to a Transformers.js text-generation pipeline. The selected model is loaded in the browser, and generated text is streamed into the chat.
-
-Conversation history is stored only in the current page session and is cleared when the page reloads or the **Clear** button is selected.
+1. Spark loads the selected Transformers.js model from Hugging Face.
+2. Your conversation is passed to the text-generation pipeline.
+3. Responses are streamed into the chat interface as tokens are generated.
+4. The model and the most recent conversation exchanges remain in browser memory for the session.
+5. Reloading the page or selecting **Clear** resets the conversation.
 
 ## Privacy
 
-Spark processes generated conversations in the browser. The application does not maintain a server-side conversation database, but downloaded models may be cached by the browser and the model files are retrieved from Hugging Face.
+Spark has no server-side conversation database. Conversations are handled in the browser, and downloaded model files may remain in the browser cache. A model provider or browser may receive network requests needed to download model resources.
+
+Do not enter sensitive information or secrets into an AI chat if you would prefer not to share that information through network or browser processes.
+
+## Contributing
+
+Contributions are welcome. You can:
+
+- Report bugs or unexpected model behavior
+- Suggest accessible UI improvements
+- Add support for additional browser-compatible models
+- Improve documentation or performance
+
+Please open an issue before starting substantial changes.
 
 ## Author
 
@@ -95,4 +122,4 @@ Created by [Grayson Ogus](https://github.com/G-man124).
 
 ## License
 
-No license has been specified for this repository. All rights remain with the repository author unless a license is added.
+This project is licensed under the [MIT License](LICENSE).

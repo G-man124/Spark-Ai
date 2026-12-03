@@ -19,22 +19,10 @@ The project is built with plain HTML, CSS, JavaScript, and Vite—no backend or 
 - 📱 Responsive animated interface
 - 🔒 In-browser conversations with no server-side database
 
-## Available models
-
-| Name | Hugging Face model | Recommended device |
-| --- | --- | --- |
-| Helium 1.0 | [`HuggingFaceTB/SmolLM2-360M-Instruct`](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct) | WebGPU or fallback |
-| Nova 1.0 | [`onnx-community/Qwen2.5-0.5B-Instruct`](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct) | WebGPU or fallback |
-| Nova 1.1 | [`onnx-community/Llama-3.2-1B-Instruct-ONNX`](https://huggingface.co/onnx-community/Llama-3.2-1B-Instruct-ONNX) | WebGPU required |
-| Nova 2.0 | [`onnx-community/EXAONE-3.5-2.4B-Instruct`](https://huggingface.co/onnx-community/EXAONE-3.5-2.4B-Instruct) | WebGPU required |
-
-Models are downloaded on first use and cached by the browser. Download sizes and availability depend on the model and browser.
-
 ## Getting started
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18 or newer
 - A modern browser
 - Internet access for downloading models on first use
 

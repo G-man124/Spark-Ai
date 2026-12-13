@@ -34,7 +34,15 @@
   <script>const params = new URLSearchParams(window.location.search);</script>
   <script src="src/voice.js"></script>
   <script>
-    params.get('model') && document.write(`<script>document.addEventListener('DOMContentLoaded', () => { document.querySelector('#mode').value = '${params.get('model')}'; });<\/script>`);
+    const model = params.get('model');
+    if (model) {
+      document.addEventListener('DOMContentLoaded', () => {
+        const mode = document.querySelector('#mode');
+        if (mode && Array.from(mode.options).some(option => option.value === model)) {
+          mode.value = model;
+        }
+      });
+    }
   </script>
   <link rel="icon" type="image/gif" href="public/favicon.gif">
   <link rel="stylesheet" href="src/styles.css">

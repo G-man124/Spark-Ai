@@ -1,7 +1,5 @@
 # ⚡ Spark AI
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
 **Spark AI** is a browser-based conversational assistant that runs open instruction-tuned language models locally using [Transformers.js](https://huggingface.co/docs/transformers.js), WebGPU, or WebAssembly fallbacks.
 
 The project is built with plain HTML, CSS, JavaScript, and Vite—no backend or API key is required.
@@ -107,7 +105,3 @@ Please open an issue before starting substantial changes.
 ## Author
 
 Created by [Grayson Ogus](https://github.com/G-man124).
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
